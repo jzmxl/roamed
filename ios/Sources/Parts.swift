@@ -139,4 +139,4 @@ final class Locator: NSObject, CLLocationManagerDelegate {
 struct Shared: UIViewControllerRepresentable {
     let items: [Any]; func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }; func updateUIViewController(_ v: UIActivityViewController, context: Context) {}
 }
-struct Gift: Identifiable { let id = UUID(), url: URL }
+struct Gift: Identifiable { let id = UUID(); let url: URL }

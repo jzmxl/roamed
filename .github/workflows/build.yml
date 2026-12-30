@@ -30,8 +30,8 @@ jobs:
         with: { name: ipa, path: 'out/*.ipa', retention-days: 14 }
 
   pictures:
-    # Apple chips, because the Intel Macs have no graphics to draw the globe with.
-    strategy: { fail-fast: false, matrix: { mac: [macos-15, macos-26] } }
+    # Apple chips can draw the globe. The Intel Mac is a spare for the other screens, for when those are all busy.
+    strategy: { fail-fast: false, matrix: { mac: [macos-26, macos-15, macos-15-intel] } }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 70
     steps:
