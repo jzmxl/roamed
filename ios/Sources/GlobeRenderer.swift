@@ -75,13 +75,16 @@ final class GlobeRenderer {
         defer { e.endEncoding() }
         let k = Self.scale(s, size), rad = Double.pi / 180, w = Double(size.width), h = Double(size.height), f = Camera.ease(s.flat), look = s.look
         var u = U()
-        u.cam = SIMD4(Float(s.cam.lon * rad), Float(s.cam.lat * rad), Float(k * 2 / w), Float(k * 2 / h))
-        u.more = SIMD4(Float(s.shift.x * 2), Float(-s.shift.y * 2), Float(f), Float(s.time)); u.view = SIMD4(Float(w), Float(h), 0, 1); u.tilt = SIMD4(Float(s.tilt.x), Float(s.tilt.y), Float(look.index), s.regions ? 1 : 0)
-        if let a = s.anim { u.anim = SIMD4(Float(a.country), Float(a.lon * rad), Float(a.lat * rad), Float(a.radius)) }
-        u.extra = SIMD4(Float(s.progress), f == 0 || f == 1 ? 1 : 0, 0, 0)
+        let lon0 = Float(s.cam.lon * rad), lat0 = Float(s.cam.lat * rad), kx = Float(k * 2 / w), ky = Float(k * 2 / h), fw = Float(w), fh = Float(h)
+        let sx = Float(s.shift.x * 2), sy = Float(-s.shift.y * 2), one: Float = (f == 0 || f == 1) ? 1 : 0, byRegion: Float = s.regions ? 1 : 0
+        u.cam = SIMD4<Float>(lon0, lat0, kx, ky); u.more = SIMD4<Float>(sx, sy, Float(f), Float(s.time)); u.view = SIMD4<Float>(fw, fh, 0, 1)
+        u.tilt = SIMD4<Float>(Float(s.tilt.x), Float(s.tilt.y), Float(look.index), byRegion); u.extra = SIMD4<Float>(Float(s.progress), one, 0, 0)
+        if let a = s.anim { let al = Float(a.lon * rad), ap = Float(a.lat * rad); u.anim = SIMD4<Float>(Float(a.country), al, ap, Float(a.radius)) }
         func send() { e.setVertexBytes(&u, length: MemoryLayout<U>.stride, index: 0); e.setFragmentBytes(&u, length: MemoryLayout<U>.stride, index: 0) }
         // On the flat map the world repeats sideways, so draw it again wherever it would show.
-        let wraps: [Double] = f == 0 ? [0] : [-2 * .pi, 0, 2 * .pi].filter { f < 1 || abs(($0 - s.cam.lon * rad) * k) < w / 2 + .pi * k + Double(abs(s.shift.x)) * w }
+        let turn = 2 * Double.pi, room = w / 2 + Double.pi * k + abs(Double(s.shift.x)) * w
+        var wraps: [Double] = [0]
+        if f > 0 { wraps = [-turn, 0, turn].filter { (x: Double) -> Bool in f < 1 || abs((x - s.cam.lon * rad) * k) < room } }
         let sky4 = look.sky; e.setCullMode(.none)
         e.setRenderPipelineState(sky); e.setDepthStencilState(over); u.color = SIMD4(sky4.x, sky4.y, sky4.z, Float(px)); send(); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         for (i, t) in textures.enumerated() { e.setFragmentTexture(t, index: i) }
@@ -92,7 +95,7 @@ final class GlobeRenderer {
             e.drawIndexedPrimitives(type: .triangle, indexCount: world.indexCount, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0)
             e.setDepthStencilState(over); e.setRenderPipelineState(line); e.setVertexBuffer(edges, offset: 0, index: 1); u.extra.z = -0.0006
             func lines(_ from: Int, _ n: Int, _ c: SIMD4<Float>, _ width: Double) { guard c.w > 0.01, n > 0 else { return }; u.color = c; u.view.w = Float(width * px); send(); e.setVertexBufferOffset(from * 8, index: 1); e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: n) }
-            let z = s.cam.zoom, l = look.lines; var fine = l.inner; fine.w *= Float(max(0, min(1, (z - (s.regions ? 1.3 : 5)) / 2.5)))
+            let z = s.cam.zoom, l = look.lines; let from: Double = s.regions ? 1.3 : 5, fade = max(0, min(1, (z - from) / 2.5)); var fine = l.inner; fine.w *= Float(fade)
             lines(innerFrom, world.inner, fine, 0.6); lines(0, world.coast, l.coast, z > 6 ? 0.9 : 0.55); lines(world.coast, world.borders, l.border, z > 6 ? 1.5 : z > 2 ? 1.0 : 0.75)
         }
         func each(_ body: () -> Void) { for x in wraps { u.view.z = Float(x); body() } }
