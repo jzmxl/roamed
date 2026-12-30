@@ -57,7 +57,7 @@ struct Target: Identifiable, Equatable { let country: Int, region: Int?; var at:
     }
     /// Called when the app closes, so nothing waits to be saved and the widget is up to date.
     func settle() {
-        saving?.cancel(); if Trial.value("demo") == nil { store(book) }
+        saving?.cancel(); if Trial.value("demo") == nil || Trial.value("keep") != nil { store(book) }
         guard GlanceData.folder != nil else { return }
         var s = GlobeScene(); s.look = look; s.states = GlobeRenderer.shared?.states(book, chosen: nil); s.hops = hops; s.radius = 0.96; s.cam = Camera(lon: stats.latest.first.map { world.countries[$0.country].at[0] } ?? 5, lat: 28, zoom: 1)
         let p = GlobeRenderer.shared?.image(s, size: CGSize(width: 420, height: 420), px: 2).flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.85) }

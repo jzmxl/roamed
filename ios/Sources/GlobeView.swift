@@ -8,7 +8,7 @@ import SwiftUI
     private(set) var scene = GlobeScene()
     var onTap: (@MainActor (Spot, CGPoint) -> Void)?, onHold: (@MainActor (Spot, CGPoint) -> Void)?
     private var flight: (from: Camera, to: Camera, start: CFTimeInterval, time: Double)?, spin = CGVector.zero, last = CACurrentMediaTime(), wantFlat = false
-    private var reveal: (country: Int, at: Spot, start: CFTimeInterval, size: Double)?, still = 0
+    private var replaying = false, reveal: (country: Int, at: Spot, start: CFTimeInterval, size: Double)?, still = 0
     private let motion = CMMotionManager()
 
     override init() {
@@ -26,7 +26,7 @@ import SwiftUI
         scene.look = look; scene.regions = regions; wantFlat = flat; scene.states = states; scene.hops = hops; scene.drops = drops; wake(); shimmer(look == .gold)
     }
     /// Shows exactly this picture, for replays.
-    func show(_ s: GlobeScene) { scene = s; wantFlat = s.flat > 0.5; wake() }
+    func show(_ s: GlobeScene) { replaying = true; scene = s; wantFlat = s.flat > 0.5; wake() }
     /// Tilting the phone moves the light across the foil.
     private func shimmer(_ on: Bool) {
         guard motion.isDeviceMotionAvailable, on != motion.isDeviceMotionActive else { return }
@@ -85,6 +85,7 @@ import SwiftUI
         if hypot(spin.dx, spin.dy) > 4 { move(spin.dx * dt, spin.dy * dt); let k = pow(0.05, dt); spin.dx *= k; spin.dy *= k; busy = true } else { spin = .zero }
         let goal = wantFlat ? 1.0 : 0; if scene.flat != goal { let step = UIAccessibility.isReduceMotionEnabled ? 1 : dt / 0.9; scene.flat = goal > scene.flat ? min(goal, scene.flat + step) : max(goal, scene.flat - step); busy = true }
         if let r = reveal { let t = (now - r.start) / 1.1; scene.anim = (r.country, r.at.lon, r.at.lat, t * r.size); if t >= 1 { reveal = nil; scene.anim = nil }; busy = true }
+        if !replaying { scene.routes = max(0, min(1, (4.2 - scene.cam.zoom) / 1.8)) } // the lines only make sense from far away
         guard let g = GlobeRenderer.shared, v.drawableSize.width > 1, let p = v.currentRenderPassDescriptor, let d = v.currentDrawable, let c = g.queue.makeCommandBuffer() else { return }
         g.encode(scene, p, c, size: v.drawableSize, px: v.contentScaleFactor); c.present(d); c.commit()
         still = busy ? 0 : still + 1; if still > 2 { v.isPaused = true }

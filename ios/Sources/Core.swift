@@ -196,7 +196,7 @@ struct Stats {
     struct Been { let country: Int, year: Int? }
     struct Land { let name: String, have: Int, total: Int }
     let countries: Int, territories: Int, percent: Double, ready: [Int], continents: [Land], regions: Int, tripKm: Double, returnKm: Double, furthest: (country: Int, km: Double)?
-    let latest: [Been], badges: [Badge]
+    let latest: [Been], newest: Been?, badges: [Badge]
 
     init(_ b: Book, _ w: World) {
         let v = b.countries.compactMap { k, m in w.countryIndex[k].map { (i: $0, m: m) } }
@@ -212,6 +212,7 @@ struct Stats {
         returnKm = away.filter { $0.country != homeAt }.reduce(0) { $0 + $1.km * 2 }
         furthest = away.filter { $0.country != homeAt }.max { $0.km < $1.km }
         latest = v.sorted { ($0.m.year ?? 0, $0.m.added) > ($1.m.year ?? 0, $1.m.added) }.map { Been(country: $0.i, year: $0.m.year) }
+        newest = latest.first { b.countries[w.countries[$0.country].c]?.scratched ?? false }
         let seen = continents.filter { $0.have > 0 }.count, n = sov.count
         let years = Set(v.compactMap(\.m.year)).count, south = v.contains { w.countries[$0.i].at[1] < 0 } ? 1 : 0, north = v.contains { w.countries[$0.i].at[1] > 0 } ? 1 : 0
         let uk = b.regions.keys.filter { $0.hasPrefix("GBR.") }.count, mi = miles(tripKm)
@@ -288,7 +289,7 @@ enum Finder {
             let most = stops.map(\.1).max() ?? 0; var keep: [Stop] = []
             for s in stops where s.1 >= min(3, most) { if keep.last?.name != s.0.name { keep.append(s.0) } }
             if keep.isEmpty { continue }
-            var tally: [String: Int] = [:]; for s in stops { tally[s.0.country ?? "", default: 0] += s.1 }
+            var tally: [String: Int] = [:]; let stayed = Set(keep.map(\.country)); for s in stops where stayed.contains(s.0.country) { tally[s.0.country ?? "", default: 0] += s.1 }
             let abroadCodes = tally.keys.filter { w.countryIndex[$0] != homeCountry }.sorted { tally[$0]! > tally[$1]! }
             let names = abroadCodes.isEmpty ? [stops.max { $0.1 < $1.1 }!.0.name] : abroadCodes.prefix(2).compactMap { w.countryIndex[$0].map { w.countries[$0].n } }
             out.trips.append(Trip(name: names.joined(separator: " and ") + " " + String(cal.component(.year, from: a)), start: a, end: z, stops: keep))

@@ -35,7 +35,7 @@ struct Page<C: View>: View {
     var body: some View {
         ScrollView { VStack(alignment: .leading, spacing: 14) { content }.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 30) }
             .background(look.bg).navigationTitle(title).toolbarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .principal) { Text(title).font(look.font(20, bold: true)).foregroundStyle(look.text).accessibilityAddTraits(.isHeader) } }
-            .foregroundStyle(look.text).font(look.font(17))
+            .foregroundStyle(look.text).font(look.font(17)).lineSpacing(look == .gold ? 4 : 1)
     }
 }
 struct Heading: View { @Environment(\.look) private var look; let text: String; init(_ t: String) { text = t }; var body: some View { Text(text).font(look.font(20, bold: true, .title3)).foregroundStyle(look.text).padding(.top, 8).accessibilityAddTraits(.isHeader) } }

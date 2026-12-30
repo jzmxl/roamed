@@ -27,6 +27,7 @@ struct MapScreen: View {
             switch Trial.value("screen") {
             case "settings": settings = true; case "pin": adding = true; case "photos": scanning = true; case "flat": app.flat = true; app.globe.fly(to: Camera(lon: 10, lat: 25, zoom: 0.36), time: 0)
             case "uk": app.regions = true; app.globe.look(at: [-8, 50, 2, 58.5], time: 0); case "card": if let i = app.world.countryIndex["PRT"] { app.show(Target(country: i, region: nil)) }
+            case "tap": app.globe.fly(to: Camera(lon: 9, lat: 44, zoom: 4), time: 0); DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { if let p = app.globe.point(Spot(lat: 48.9, lon: 9.2)), let s = app.globe.spot(p) { tapped(s, p) } }
             case "europe": app.globe.fly(to: Camera(lon: 12, lat: 46, zoom: 3.2), time: 0); default: break
             }
         }
@@ -80,8 +81,8 @@ struct MapScreen: View {
     private var goals: some View {
         VStack(alignment: .leading, spacing: 18) {
             if let n = app.stats.next { Meter(title: "Next badge: \(n.need) \(n.need == 1 ? "country" : "countries")", value: "\(n.need - n.have) to go", share: Double(n.have) / Double(n.need)) }
-            Meter(title: "World scratched", value: "\(app.stats.countries) of 195", share: app.stats.percent / 100)
-            if let l = app.stats.latest.first { HStack { Text("Latest scratch"); Spacer(); Text("\(app.world.countries[l.country].n) \(l.year.map(String.init) ?? "")").font(look.font(17, bold: true)).foregroundStyle(look.accent) } }
+            Meter(title: "World so far", value: "\(app.stats.countries) of 195", share: app.stats.percent / 100)
+            if let l = app.stats.newest { HStack { Text("Latest scratch"); Spacer(); Text("\(app.world.countries[l.country].n) \(l.year.map(String.init) ?? "")").font(look.font(17, bold: true)).foregroundStyle(look.accent) } }
         }.padding(.top, 4)
     }
     private var stamps: some View {
@@ -113,15 +114,14 @@ struct PlaceCard: View {
     @State private var more = false
     var body: some View {
         let c = app.world.countries[target.country], m = app.mark(target), open = m?.scratched ?? false
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 5) {
                     Text(target.region == nil ? "\(c.flag)  \(c.n)" : app.name(target)).font(look.font(24, bold: true, .title2)).lineLimit(2).minimumScaleFactor(0.7)
                     Text(line(c)).font(look.font(16)).foregroundStyle(look.soft)
                 }
                 Spacer(minLength: 6); Button { app.chosen = nil } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(look.soft).frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Close").padding(.top, -8).padding(.trailing, -10)
             }
-            Spacer(minLength: 0)
             if open {
                 HStack(spacing: 10) {
                     Button("Open") { more = true }.buttonStyle(MainButton())
@@ -130,7 +130,7 @@ struct PlaceCard: View {
             } else {
                 HStack(spacing: 10) {
                     Button { app.scratching = target } label: { Label("Scratch it off", systemImage: "hand.draw.fill") }.buttonStyle(MainButton())
-                    if target.region == nil { let w = app.book.wish.contains(c.c); Button { app.toggleWish(target.country) } label: { Image(systemName: w ? "bookmark.fill" : "bookmark") }.buttonStyle(MainButton(quiet: true)).frame(width: 64).accessibilityLabel(w ? "Take off my bucket list" : "Add to my bucket list") }
+                    if target.region == nil && m == nil { let w = app.book.wish.contains(c.c); Button { app.toggleWish(target.country) } label: { Image(systemName: w ? "bookmark.fill" : "bookmark") }.buttonStyle(MainButton(quiet: true)).frame(width: 64).accessibilityLabel(w ? "Take off my bucket list" : "Add to my bucket list") }
                 }
                 Button(m == nil ? "About \(target.region == nil ? c.n : app.name(target))" : "Details") { more = true }.font(look.font(16, bold: true)).foregroundStyle(look.accent).frame(maxWidth: .infinity, minHeight: 40)
             }

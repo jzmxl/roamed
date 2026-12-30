@@ -8,7 +8,7 @@ struct GlobeScene {
     var shift = CGPoint.zero // moves the middle of the globe, as a share of the view's height
     var radius = 0.92 // share of the half-width that the globe fills at zoom 1
     var anim: (country: Int, lon: Double, lat: Double, radius: Double)?
-    var progress = 2.0, hops: [Hop] = [], drops: [Drop] = []
+    var progress = 2.0, routes = 1.0, hops: [Hop] = [], drops: [Drop] = []
     var states: MTLBuffer?
 }
 struct Hop { var a: SIMD2<Float>, b: SIMD2<Float>, ha: Float, hb: Float, ta: Float, tb: Float, color: SIMD4<Float> }
@@ -78,7 +78,7 @@ final class GlobeRenderer {
         let lon0 = Float(s.cam.lon * rad), lat0 = Float(s.cam.lat * rad), kx = Float(k * 2 / w), ky = Float(k * 2 / h), fw = Float(w), fh = Float(h)
         let sx = Float(s.shift.x * 2), sy = Float(-s.shift.y * 2), one: Float = (f == 0 || f == 1) ? 1 : 0, byRegion: Float = s.regions ? 1 : 0
         u.cam = SIMD4<Float>(lon0, lat0, kx, ky); u.more = SIMD4<Float>(sx, sy, Float(f), Float(s.time)); u.view = SIMD4<Float>(fw, fh, 0, 1)
-        u.tilt = SIMD4<Float>(Float(s.tilt.x), Float(s.tilt.y), Float(look.index), byRegion); u.extra = SIMD4<Float>(Float(s.progress), one, 0, 0)
+        u.tilt = SIMD4<Float>(Float(s.tilt.x), Float(s.tilt.y), Float(look.index), byRegion); u.extra = SIMD4<Float>(Float(s.progress), one, 0, Float(s.routes))
         if let a = s.anim { let al = Float(a.lon * rad), ap = Float(a.lat * rad); u.anim = SIMD4<Float>(Float(a.country), al, ap, Float(a.radius)) }
         func send() { e.setVertexBytes(&u, length: MemoryLayout<U>.stride, index: 0); e.setFragmentBytes(&u, length: MemoryLayout<U>.stride, index: 0) }
         // On the flat map the world repeats sideways, so draw it again wherever it would show.
@@ -99,7 +99,7 @@ final class GlobeRenderer {
             lines(innerFrom, world.inner, fine, 0.6); lines(0, world.coast, l.coast, z > 6 ? 0.9 : 0.55); lines(world.coast, world.borders, l.border, z > 6 ? 1.5 : z > 2 ? 1.0 : 0.75)
         }
         func each(_ body: () -> Void) { for x in wraps { u.view.z = Float(x); body() } }
-        if !s.hops.isEmpty, let b = device.makeBuffer(bytes: s.hops, length: s.hops.count * MemoryLayout<Hop>.stride) {
+        if !s.hops.isEmpty, s.routes > 0.01, let b = device.makeBuffer(bytes: s.hops, length: s.hops.count * MemoryLayout<Hop>.stride) {
             e.setRenderPipelineState(hop); u.view.w = Float(2.2 * px); u.extra.z = -0.002; e.setVertexBuffer(b, offset: 0, index: 1)
             each { send(); e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: s.hops.count) }
         }

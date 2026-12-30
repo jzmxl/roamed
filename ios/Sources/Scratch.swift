@@ -99,7 +99,9 @@ final class Foil: UIView {
     private func check() { if Double(todo.count) < Double(total) * 0.38 { finish() } }
     func finish() { guard !done else { return }; done = true; flecks.birthRate = 0; UINotificationFeedbackGenerator().notificationOccurred(.success); UIView.animate(withDuration: 0.45, animations: { self.alpha = 0 }) { _ in self.onDone?() } }
     /// Used by the automatic checks to show the foil half gone.
-    func sample() { var a = CGPoint(x: side * 0.2, y: side * 0.25); for k in 1...5 { let b = CGPoint(x: k % 2 == 1 ? side * 0.62 : side * 0.3, y: side * (0.25 + 0.07 * CGFloat(k))); rub(a, b); a = b } }
+    func sample(all: Bool = false) {
+        if all { let q = side / 9; for k in 0..<9 { rub(CGPoint(x: 0, y: (CGFloat(k) + 0.5) * q), CGPoint(x: side, y: (CGFloat(k) + 0.5) * q)); check() }; return }
+        var a = CGPoint(x: side * 0.2, y: side * 0.25); for k in 1...5 { let b = CGPoint(x: k % 2 == 1 ? side * 0.62 : side * 0.3, y: side * (0.25 + 0.07 * CGFloat(k))); rub(a, b); a = b } }
 }
 struct FoilView: UIViewRepresentable { let foil: Foil; func makeUIView(context: Context) -> Foil { foil }; func updateUIView(_ v: Foil, context: Context) {} }
 
@@ -121,9 +123,9 @@ struct ScratchScreen: View {
                 if let u = under { let i = Image(uiImage: u).resizable().frame(width: side, height: side); if let s = shape, !whole { i.clipShape(Path(s), style: FillStyle(eoFill: true)) } else { i.clipShape(RoundedRectangle(cornerRadius: 18)) } }
                 if let s = shape { Path(s).stroke(look == .passport ? look.text.opacity(0.7) : .white.opacity(whole ? 0.95 : 0.6), lineWidth: whole ? 1.6 : 1) }
                 if let f = foil, !open { FoilView(foil: f).accessibilityLabel("Foil over \(app.name(target))").accessibilityAction(named: "Scratch it all off") { f.finish() } }
-                if open && target.region == nil { Stamp(c, year, big: true).padding(10).background(look.bg.opacity(0.86), in: RoundedRectangle(cornerRadius: 12)).rotationEffect(.degrees(-4)).offset(x: side * 0.2, y: side * 0.34).transition(calm ? .opacity : .scale(scale: 2.2).combined(with: .opacity)) }
             }.frame(width: side, height: side)
             Spacer(minLength: 0)
+            if open && target.region == nil { Stamp(c, year, big: true).fixedSize().transition(calm ? .opacity : .scale(scale: 2.4).combined(with: .opacity)) }
             if open {
                 YearPicker(year: $year).padding(.horizontal, 16).background(look.card, in: RoundedRectangle(cornerRadius: 12))
                 Button("Done") { app.setYear(target, year); dismiss() }.buttonStyle(MainButton())
@@ -143,7 +145,7 @@ struct ScratchScreen: View {
         guard let new = Foil(side: side, shape: whole ? nil : p, look: l) else { return }
         new.onStart = { started = true }; new.onDone = { withAnimation(.spring(duration: 0.45, bounce: 0.3)) { open = true }; app.reveal(target, year: year) }; foil = new
         under = await Task.detached { Art.under(f, look: l, ink: c.ink) }.value
-        if Trial.value("screen") == "scratch" { new.sample() }; if Trial.value("screen") == "scratched" { new.finish() }
+        if Trial.value("screen") == "scratch" { new.sample() }; if Trial.value("screen") == "scratched" { new.sample(all: true) }
         if l == .gold, let s = await Art.satellite(f) { under = s }
     }
 }

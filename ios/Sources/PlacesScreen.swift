@@ -69,7 +69,7 @@ struct CountryScreen: View {
             HStack(spacing: 16) {
                 if let m, m.scratched { Stamp(c, m.year).frame(width: 130) } else { Text(c.flag).font(.system(size: 64)) }
                 VStack(alignment: .leading, spacing: 5) {
-                    if let cap = c.cap { Text("Capital: \(cap)") }; Text(c.s ? c.k : "\(c.k), territory"); Text("\(c.km.formatted(.number.precision(.significantDigits(3)))) km²"); let d = distance(app.book.home.lat, app.book.home.lon, c.at[1], c.at[0]); Text("\(miles(d).formatted(.number.precision(.significantDigits(2)))) miles from \(app.book.home.name)")
+                    if let cap = c.cap { Text("Capital: \(cap)") }; Text(c.s ? c.k : "\(c.k), territory"); Text("\(c.km.formatted(.number.precision(.significantDigits(3)))) km²"); if country != app.homeCountry { let d = distance(app.book.home.lat, app.book.home.lon, c.at[1], c.at[0]); Text("\(miles(d).formatted(.number.precision(.significantDigits(2)))) miles from \(app.book.home.name)") }
                 }.font(look.font(16)).foregroundStyle(look.soft)
                 Spacer(minLength: 0)
             }.padding(.vertical, 6)

@@ -42,11 +42,15 @@ struct Replay {
     func words(_ m: Moment, size: CGSize) {
         let w = size.width, text = UIColor(look.text), soft = UIColor(look.soft), acc = UIColor(look.look2)
         func put(_ s: String, _ f: UIFont, _ c: UIColor, y: CGFloat, alpha: Double = 1) { let p = NSMutableParagraphStyle(); p.alignment = .center; p.lineBreakMode = .byTruncatingTail; NSAttributedString(string: s, attributes: [.font: f, .foregroundColor: c.withAlphaComponent(alpha), .paragraphStyle: p]).draw(with: CGRect(x: 24, y: y, width: w - 48, height: f.lineHeight * 1.2), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil) }
+        // Fade the map out behind the words, so they can be read over any country.
+        if let c = UIGraphicsGetCurrentContext(), let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [0.96, 0.85, 0].map { UIColor(look.bg).withAlphaComponent($0).cgColor } as CFArray, locations: [0, 0.55, 1]) {
+            c.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: size.height * 0.235), options: []); c.drawLinearGradient(g, start: CGPoint(x: 0, y: size.height), end: CGPoint(x: 0, y: size.height * 0.735), options: [])
+        }
         put(trip.name, look.uiFont(34), text, y: size.height * 0.085); put(trip.start.formatted(.dateTime.month(.wide).year()), look.uiFont(18, bold: false), soft, y: size.height * 0.085 + 42)
-        put("\(miles(m.km).formatted()) miles", look.uiFont(26), acc, y: size.height * 0.865)
-        if m.ended > 0.3 { put("\(trip.days) \(trip.days == 1 ? "day" : "days"), \(trip.stops.count) \(trip.stops.count == 1 ? "stop" : "stops")", look.uiFont(19, bold: false), soft, y: size.height * 0.865 + 34, alpha: (m.ended - 0.3) / 0.7) }
+        put("\(miles(m.km).formatted()) miles", look.uiFont(26), acc, y: size.height * 0.815)
+        if m.ended > 0.3 { put("\(trip.days) \(trip.days == 1 ? "day" : "days"), \(trip.stops.count) \(trip.stops.count == 1 ? "stop" : "stops")", look.uiFont(19, bold: false), soft, y: size.height * 0.815 + 34, alpha: (m.ended - 0.3) / 0.7) }
         guard let i = m.stop, i < trip.stops.count, m.shown > 0, let c = UIGraphicsGetCurrentContext() else { return }
-        let s = trip.stops[i], y = size.height * 0.655, name = NSAttributedString(string: s.name, attributes: [.font: look.uiFont(27), .foregroundColor: UIColor(look.text)]), tw = min(w - 60, name.size().width), date = s.date.map { NSAttributedString(string: $0.formatted(.dateTime.day().month(.wide)), attributes: [.font: look.uiFont(16, bold: false), .foregroundColor: UIColor(look.soft)]) }
+        let s = trip.stops[i], y = size.height * 0.635, name = NSAttributedString(string: s.name, attributes: [.font: look.uiFont(27), .foregroundColor: UIColor(look.text)]), tw = min(w - 60, name.size().width), date = s.date.map { NSAttributedString(string: $0.formatted(.dateTime.day().month(.wide)), attributes: [.font: look.uiFont(16, bold: false), .foregroundColor: UIColor(look.soft)]) }
         c.saveGState(); c.setAlpha(m.shown); c.translateBy(x: 0, y: (1 - m.shown) * 14); let photo = pictures[i]
         if let q = photo { // the first good photo from this stop, as a print
             let side: CGFloat = 150, r = CGRect(x: w / 2 - side / 2, y: y - side - 34, width: side, height: side); c.saveGState(); c.translateBy(x: r.midX, y: r.midY); c.rotate(by: i % 2 == 0 ? -0.05 : 0.05); c.translateBy(x: -r.midX, y: -r.midY)

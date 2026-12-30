@@ -3,7 +3,7 @@ using namespace metal;
 
 struct U { float4 cam, more, view, tilt, anim, color, extra; };
 // cam: lon, lat, scale x, scale y | more: offset x, offset y, flatness 0-1, time | view: width, height, wrap, line width
-// tilt: x, y, look, regions? | anim: country, lon, lat, radius | extra: progress, single pass?, depth nudge, spare
+// tilt: x, y, look, regions? | anim: country, lon, lat, radius | extra: progress, single pass?, depth nudge, route strength
 
 static float mill(float p) { return 1.25 * log(tan(M_PI_4_F + 0.4 * p)); }
 static float3 place(float2 ll, float h, constant U &u, thread float &dl) {
@@ -98,20 +98,20 @@ fragment float4 lineFragment(Line in [[stage_in]], constant U &u [[buffer(0)]]) 
 struct Hop { float2 a, b; float ha, hb, ta, tb; float4 color; };
 vertex Line hopVertex(uint i [[vertex_id]], uint k [[instance_id]], constant U &u [[buffer(0)]], const device Hop *v [[buffer(1)]]) {
     Hop e = v[k]; float da, db; float3 p = place(e.a, e.ha, u, da), q = place(e.b, e.hb, u, db);
-    Line o = stroke(p, q, u.view.w, i, u); o.dl = da; o.color = e.color; o.t = i < 2 ? e.ta : e.tb; return o;
+    Line o = stroke(p, q, u.view.w, i, u); o.dl = da; o.color = e.color; o.color.a *= u.extra.w; o.t = i < 2 ? e.ta : e.tb; return o;
 }
 fragment float4 hopFragment(Line in [[stage_in]], constant U &u [[buffer(0)]]) {
     if (cut(in.dl, u) || in.t > u.extra.x) discard_fragment();
     float a = saturate(u.view.w * 0.5 + 0.5 - abs(in.d)); return float4(in.color.rgb, in.color.a * a);
 }
-struct Dot { float4 pos [[position]]; float size [[point_size]]; float4 color; float kind [[flat]]; float dl; };
+struct Dot { float4 pos [[position]]; float size [[point_size]]; float4 color; float kind [[flat]]; float wide [[flat]]; float dl; };
 struct Drop { float4 at, color; };
 vertex Dot dotVertex(uint i [[vertex_id]], constant U &u [[buffer(0)]], const device Drop *v [[buffer(1)]]) {
-    Dot o; Drop d = v[i]; float3 p = place(d.at.xy, 0, u, o.dl); o.pos = clip(p, u); o.size = d.at.z * u.color.w; o.color = d.color; o.kind = d.at.w; return o;
+    Dot o; Drop d = v[i]; float3 p = place(d.at.xy, 0, u, o.dl); o.pos = clip(p, u); o.size = d.at.z * u.color.w; o.wide = o.size; o.color = d.color; o.kind = d.at.w; return o;
 }
 fragment float4 dotFragment(Dot in [[stage_in]], float2 c [[point_coord]], constant U &u [[buffer(0)]]) {
     if (cut(in.dl, u)) discard_fragment();
-    float r = length(c - 0.5) * in.size, R = in.size * 0.5, a = saturate(R - r), ring = saturate(r - (R - 2.2 * u.color.w) + 0.5);
+    float r = length(c - 0.5) * in.wide, R = in.wide * 0.5, a = saturate(R - r), ring = saturate(r - (R - 2.2 * u.color.w) + 0.5);
     if (in.kind > 1.5) { float g = saturate(1 - r / R); return float4(in.color.rgb, in.color.a * g * g); }
     float3 col = in.kind > 0.5 ? mix(float3(1), in.color.rgb, ring) : mix(in.color.rgb, float3(1), ring); return float4(col, a);
 }
