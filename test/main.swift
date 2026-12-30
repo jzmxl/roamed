@@ -37,4 +37,11 @@ check("old backup opens", (try? Book.coder.1.decode(Book.self, from: Data(#"{"co
 check("a wrong file is refused", (try? Book.coder.1.decode(Book.self, from: Data(#"{"hello":1}"#.utf8))) == nil)
 var m = round; m.merge(b); check("restoring twice changes nothing", m.trips.count == 2 && m.countries.count == 4)
 let big = (0..<20000).map { Snap(date: day(Double($0) / 20), lat: 52.9 + Double($0 % 997) * 0.001, lon: -1.3 + Double($0 % 1009) * 0.001) }, t1 = Date(); _ = Finder.look(big, w, home: nil); print("20,000 photos in", Date().timeIntervalSince(t1))
+for flat in [false, true] { // a tap has to land on the place that's drawn there
+    let c = Camera(lon: 170, lat: 40, zoom: 2); var worst = 0.0
+    for (lo, la) in [(170.0, 40.0), (-170, 30), (150, 55), (-179.5, 12)] { let p = c.project(lon: lo, lat: la, flat: flat), q = c.unproject(x: p.x, y: p.y, flat: flat)!; worst = max(worst, abs(Camera.wrap(q.lon - lo)) + abs(q.lat - la)) }
+    check("tapping is exact, \(flat ? "flat" : "globe")", worst < 1e-6, worst)
+}
+let uk = w.countries[w.countryIndex["GBR"]!].b, cam = Camera.looking(at: uk, aspect: 0.9, flat: false); check("flying to the UK frames it", cam.zoom > 5 && cam.zoom < 14, cam)
+let mid = Camera(lon: 170, lat: 0, zoom: 8).toward(Camera(lon: -170, lat: 0, zoom: 8), 0.5); check("flights take the short way round and pull back", abs(abs(mid.lon) - 180) < 1 && mid.zoom < 8, mid)
 exit(bad == 0 ? 0 : 1)

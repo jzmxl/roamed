@@ -193,8 +193,10 @@ extension Trip {
 struct Badge: Identifiable { let id: String, name: String, detail: String, icon: String, have: Int, need: Int; var done: Bool { have >= need } }
 
 struct Stats {
-    let countries: Int, territories: Int, percent: Double, ready: [Int], continents: [(name: String, have: Int, total: Int)], regions: Int, tripKm: Double, returnKm: Double, furthest: (country: Int, km: Double)?
-    let latest: [(country: Int, year: Int?)], badges: [Badge]
+    struct Been { let country: Int, year: Int? }
+    struct Land { let name: String, have: Int, total: Int }
+    let countries: Int, territories: Int, percent: Double, ready: [Int], continents: [Land], regions: Int, tripKm: Double, returnKm: Double, furthest: (country: Int, km: Double)?
+    let latest: [Been], badges: [Badge]
 
     init(_ b: Book, _ w: World) {
         let v = b.countries.compactMap { k, m in w.countryIndex[k].map { (i: $0, m: m) } }
@@ -202,14 +204,14 @@ struct Stats {
         countries = sov.count; territories = v.count - sov.count; percent = Double(sov.count) / 195 * 100
         ready = v.filter { !$0.m.scratched }.map(\.i).sorted { w.countries[$0].n < w.countries[$1].n }
         let names = ["Africa", "Asia", "Europe", "North America", "South America", "Oceania"]
-        continents = names.map { n in (n, sov.filter { w.countries[$0.i].k == n }.count, w.countries.filter { $0.s && $0.k == n }.count) }
+        continents = names.map { n in Land(name: n, have: sov.filter { w.countries[$0.i].k == n }.count, total: w.countries.filter { $0.s && $0.k == n }.count) }
         regions = b.regions.count
         tripKm = b.trips.reduce(0) { $0 + $1.km(b.home) }
         let away = v.map { x -> (country: Int, km: Double) in let a = w.countries[x.i].at; return (x.i, distance(b.home.lat, b.home.lon, a[1], a[0])) }
         let homeAt = w.region(lat: b.home.lat, lon: b.home.lon).map { w.regions[$0].c }
         returnKm = away.filter { $0.country != homeAt }.reduce(0) { $0 + $1.km * 2 }
         furthest = away.filter { $0.country != homeAt }.max { $0.km < $1.km }
-        latest = v.sorted { ($0.m.year ?? 0, $0.m.added) > ($1.m.year ?? 0, $1.m.added) }.map { ($0.i, $0.m.year) }
+        latest = v.sorted { ($0.m.year ?? 0, $0.m.added) > ($1.m.year ?? 0, $1.m.added) }.map { Been(country: $0.i, year: $0.m.year) }
         let seen = continents.filter { $0.have > 0 }.count, n = sov.count
         let years = Set(v.compactMap(\.m.year)).count, south = v.contains { w.countries[$0.i].at[1] < 0 } ? 1 : 0, north = v.contains { w.countries[$0.i].at[1] > 0 } ? 1 : 0
         let uk = b.regions.keys.filter { $0.hasPrefix("GBR.") }.count, mi = miles(tripKm)

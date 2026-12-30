@@ -2,7 +2,7 @@ import SwiftUI
 
 struct PassportScreen: View {
     @EnvironmentObject private var app: AppModel; @Environment(\.look) private var look
-    private struct Group: Identifiable { let id: Int, l: [(country: Int, year: Int?)] }
+    private struct Group: Identifiable { let id: Int, l: [Stats.Been] }
     var body: some View {
         let s = app.stats, groups = Dictionary(grouping: s.latest) { $0.year ?? 0 }.map { Group(id: $0.key, l: $0.value) }.sorted { $0.id > $1.id }
         NavigationStack {

@@ -32,11 +32,21 @@ enum Art {
             for y in 0..<n { for x in 0..<n { let k = (y * n + x) * 4, t: CGFloat = (x + y) % 14 < 5 ? 0.20 : 0.07; out[k] = UInt8((r + (1 - r) * t) * 255); out[k + 1] = UInt8((g + (1 - g) * t) * 255); out[k + 2] = UInt8((b + (1 - b) * t) * 255) } }
         } else {
             guard let (d, w, h, row) = pixels(look == .gold ? "day" : "lights") else { return nil }
+            let low: [Double] = [0.86, 0.55, 0.22], high: [Double] = [1.0, 0.97, 0.85], gold = look == .gold, dw = Double(w), dh = Double(h)
             d.withUnsafeBytes { p in
-                for y in 0..<n { let lat = f.place(0, (Double(y) + 0.5) / Double(n)).lat, v = min(Double(h) - 1.001, max(0, (0.5 - lat / 180) * Double(h) - 0.5)), y0 = Int(v), fy = v - Double(y0)
-                    for x in 0..<n { let lon = f.place((Double(x) + 0.5) / Double(n), 0).lon; var u = (lon / 360 + 0.5) * Double(w) - 0.5; u = u.truncatingRemainder(dividingBy: Double(w)); if u < 0 { u += Double(w) }; let x0 = Int(u) % w, x1 = (x0 + 1) % w, fx = u - floor(u), k = (y * n + x) * 4
-                        for q in 0..<3 { let a = Double(p[y0 * row + x0 * 4 + q]) * (1 - fx) + Double(p[y0 * row + x1 * 4 + q]) * fx, b = Double(p[(y0 + 1) * row + x0 * 4 + q]) * (1 - fx) + Double(p[(y0 + 1) * row + x1 * 4 + q]) * fx, s = (a * (1 - fy) + b * fy) / 255
-                            let c: Double = look == .gold ? pow(s, 0.8) * 1.28 + 0.02 : [0.86, 0.55, 0.22][q] + (([1.0, 0.97, 0.85][q]) - [0.86, 0.55, 0.22][q]) * min(1, max(0, (s - 0.1) * 1.8)); out[k + q] = UInt8(max(0, min(255, c * 255))) } } }
+                for y in 0..<n {
+                    let lat = f.place(0, (Double(y) + 0.5) / Double(n)).lat, v = min(dh - 1.001, max(0, (0.5 - lat / 180) * dh - 0.5)), top = Int(v) * row, below = (Int(v) + 1) * row, fy = v - Double(Int(v))
+                    for x in 0..<n {
+                        let lon = f.place((Double(x) + 0.5) / Double(n), 0).lon; var u = ((lon / 360 + 0.5) * dw - 0.5).truncatingRemainder(dividingBy: dw); if u < 0 { u += dw }
+                        let x0 = (Int(u) % w) * 4, x1 = ((Int(u) + 1) % w) * 4, fx = u - floor(u), k = (y * n + x) * 4
+                        for q in 0..<3 {
+                            let a = Double(p[top + x0 + q]), b = Double(p[top + x1 + q]), c = Double(p[below + x0 + q]), e = Double(p[below + x1 + q])
+                            let t = a + (b - a) * fx, m = c + (e - c) * fx, s = (t + (m - t) * fy) / 255
+                            var r = 0.0; if gold { r = pow(s, 0.8) * 1.28 + 0.02 } else { let g = min(1, max(0, (s - 0.1) * 1.8)); r = low[q] + (high[q] - low[q]) * g }
+                            out[k + q] = UInt8(max(0, min(255, r * 255)))
+                        }
+                    }
+                }
             }
         }
         guard let p = CGDataProvider(data: Data(out) as CFData), let i = CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: p, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return nil }
@@ -129,7 +139,7 @@ struct ScratchScreen: View {
         guard foil == nil else { return }; let w = app.world, c = w.countries[target.country], f = Window(target.region.map { w.regions[$0].b } ?? c.b, size: side), t = target, l = look
         let p = await Task.detached { f.path(w, t) }.value; shape = p; year = app.mark(target)?.year ?? Calendar.current.component(.year, from: Date())
         // Scattered islands are too small to rub, so cover the whole square instead.
-        var hit = 0; for y in 0..<40 { for x in 0..<40 where p.contains(CGPoint(x: (Double(x) + 0.5) * side / 40, y: (Double(y) + 0.5) * side / 40), using: .evenOdd) { hit += 1 } }; whole = hit < 110
+        var hit = 0; let q = side / 40; for y in 0..<40 { for x in 0..<40 where p.contains(CGPoint(x: (CGFloat(x) + 0.5) * q, y: (CGFloat(y) + 0.5) * q), using: .evenOdd) { hit += 1 } }; whole = hit < 110
         guard let new = Foil(side: side, shape: whole ? nil : p, look: l) else { return }
         new.onStart = { started = true }; new.onDone = { withAnimation(.spring(duration: 0.45, bounce: 0.3)) { open = true }; app.reveal(target, year: year) }; foil = new
         under = await Task.detached { Art.under(f, look: l, ink: c.ink) }.value

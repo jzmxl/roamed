@@ -46,7 +46,7 @@ final class GlobeRenderer {
         line = try pipe("lineVertex", "lineFragment", blend: true); hop = try pipe("hopVertex", "hopFragment", blend: true); dot = try pipe("dotVertex", "dotFragment", blend: true)
         func depth(_ write: Bool) -> MTLDepthStencilState { let s = MTLDepthStencilDescriptor(); s.depthCompareFunction = .lessEqual; s.isDepthWriteEnabled = write; return d.makeDepthStencilState(descriptor: s)! }
         deep = depth(true); over = depth(false)
-        let w = world
+        let w = Atlas.world
         func part(_ at: Int, _ n: Int) -> MTLBuffer { w.bin.withUnsafeBytes { d.makeBuffer(bytes: $0.baseAddress! + at, length: n, options: .storageModeShared)! } }
         vertices = part(w.vertexAt, w.vertexCount * 6); indices = part(w.indexAt, w.indexCount * 4); edges = part(w.segmentAt, (w.coast + w.borders + w.inner) * 8)
         let nx = 144, ny = 72; var sv: [SIMD2<Float>] = [], si: [UInt32] = []

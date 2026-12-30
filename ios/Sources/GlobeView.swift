@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor final class GlobeControl: NSObject, MTKViewDelegate, UIGestureRecognizerDelegate {
     let view = MTKView(frame: .zero, device: GlobeRenderer.shared?.device)
     private(set) var scene = GlobeScene()
-    var onTap: ((Spot, CGPoint) -> Void)?, onHold: ((Spot, CGPoint) -> Void)?
+    var onTap: (@MainActor (Spot, CGPoint) -> Void)?, onHold: (@MainActor (Spot, CGPoint) -> Void)?
     private var flight: (from: Camera, to: Camera, start: CFTimeInterval, time: Double)?, spin = CGVector.zero, last = CACurrentMediaTime(), wantFlat = false
     private var reveal: (country: Int, at: Spot, start: CFTimeInterval, size: Double)?, still = 0
     private let motion = CMMotionManager()

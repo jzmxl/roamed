@@ -8,8 +8,8 @@ struct Replay {
     var pictures: [Int: UIImage] = [:]
     init(trip: Trip, book: Book, look: Look) {
         self.trip = trip; self.book = book; self.look = look; path = trip.path(book.home); legs = zip(path, path.dropFirst()).map { distance($0.lat, $0.lon, $1.lat, $1.lon) }
-        let n = max(1, legs.count), quick = n > 12 ? 12.0 / Double(n) : 1; var t = 1.4, l: [(Double, Double)] = []
-        for (i, d) in legs.enumerated() { let fly = (1.3 + min(1.6, d / 3500)) * quick; l.append((t, t + fly)); t += fly + (i == legs.count - 1 ? 0.4 : 1.7 * quick) }
+        let n = max(1, legs.count), quick = n > 12 ? 12.0 / Double(n) : 1; var t = 1.4, l: [(start: Double, land: Double)] = []
+        for (i, d) in legs.enumerated() { let fly = (1.3 + min(1.6, d / 3500)) * quick; l.append((start: t, land: t + fly)); t += fly + (i == legs.count - 1 ? 0.4 : 1.7 * quick) }
         times = l; length = t + 2.6; var h: [Hop] = []; for i in legs.indices { h += Hop.curve(path[i], path[i + 1], Double(i), Double(i + 1), look.arc) }; hops = h
     }
     struct Moment { var scene: GlobeScene, stop: Int?, shown: Double, km: Double, ended: Double }
