@@ -29,6 +29,8 @@ vertex Land landVertex(uint i [[vertex_id]], constant U &u [[buffer(0)]], const 
 vertex Land seaVertex(uint i [[vertex_id]], constant U &u [[buffer(0)]], const device float2 *v [[buffer(1)]]) {
     Land o; o.ll = v[i]; float3 p = place(o.ll, 0, u, o.dl); o.pos = clip(p, u); o.n = p; o.state = 0x80000000u; return o;
 }
+// Adds fine texture close up, where the satellite picture runs out of detail.
+static float grain(float2 ll, float scale) { float a = smoothstep(1200.0f, 4200.0f, scale); return mix(0.5f, noise(ll * float2(900, 1400)) * 0.5f + noise(ll * float2(2600, 4100)) * 0.3f + noise(ll * float2(7000, 11000)) * 0.2f, a); }
 static float hatch(float2 p, float every) { float x = fract((p.x + p.y) / every); return smoothstep(0.32, 0.42, abs(x - 0.5)); }
 
 fragment float4 landFragment(Land in [[stage_in]], constant U &u [[buffer(0)]], texture2d<float> day [[texture(0)]], texture2d<float> lights [[texture(1)]], texture2d<float> relief [[texture(2)]]) {
@@ -41,9 +43,9 @@ fragment float4 landFragment(Land in [[stage_in]], constant U &u [[buffer(0)]], 
     if (in.state & 0x80000000u) {
         if (look == 0) { float3 c = mix(float3(0.075, 0.17, 0.25), float3(0.125, 0.27, 0.37), smoothstep(-0.3f, 1.0f, dot(n, normalize(float3(-0.4, 0.5, 0.8))))); return float4(c * mix(0.8f, 1.0f, shade), 1); }
         if (look == 1) {
-            float w = in.ll.y * 34 + sin(in.ll.x * 9) * 0.7, d = abs(fract(w) - 0.5) / max(fwidth(w), 1e-4f), w2 = in.ll.y * 34 - sin(in.ll.x * 9 + 1.4) * 0.7, d2 = abs(fract(w2) - 0.5) / max(fwidth(w2), 1e-4f);
+            float w = in.ll.y * 26 + sin(in.ll.x * 9) * 0.7, d = abs(fract(w) - 0.5) / max(fwidth(w), 1e-4f), w2 = in.ll.y * 26 - sin(in.ll.x * 9 + 1.4) * 0.7, d2 = abs(fract(w2) - 0.5) / max(fwidth(w2), 1e-4f);
             float line = (1 - smoothstep(0.4f, 1.3f, d)) + (1 - smoothstep(0.4f, 1.3f, d2));
-            return float4(mix(float3(0.894, 0.851, 0.769), float3(0.70, 0.66, 0.60), 0.28 * min(line, 1.0f)) * (0.86 + 0.14 * shade), 1);
+            return float4(mix(float3(0.894, 0.851, 0.769), float3(0.70, 0.66, 0.60), 0.22 * min(line, 1.0f)) * (0.86 + 0.14 * shade), 1);
         }
         float3 c = mix(float3(0.045, 0.055, 0.115), float3(0.078, 0.095, 0.185), facing); return float4(c, 1);
     }
@@ -56,7 +58,7 @@ fragment float4 landFragment(Land in [[stage_in]], constant U &u [[buffer(0)]], 
     float e = 1.0 / 2048, h = relief.sample(smooth, uv + float2(e, -e)).r - relief.sample(smooth, uv - float2(e, -e)).r;
     float2 sp = in.pos.xy / px; float3 c;
     if (look == 0) {
-        if (open) { c = pow(day.sample(smooth, uv).rgb, 0.80) * 1.28 + 0.02; c = mix(float3(dot(c, float3(0.3, 0.59, 0.11))), c, 1.18) * (0.62 + 0.38 * shade); }
+        if (open) { c = pow(day.sample(smooth, uv).rgb, float3(0.62f)) * 1.08; c *= 1 + (grain(in.ll, u.cam.z * u.view.x) - 0.5) * 0.34; c = mix(float3(dot(c, float3(0.3, 0.59, 0.11))), c, 1.18) * (0.62 + 0.38 * shade); }
         else {
             float3 l = normalize(float3(-0.35 + u.tilt.x, 0.45 + u.tilt.y, 0.8)); float k = dot(n, l), brush = noise(sp * float2(0.05, 1.1)) - 0.5;
             c = mix(float3(0.46, 0.32, 0.10), float3(0.87, 0.69, 0.31), smoothstep(-0.05f, 0.95f, k)) + h * 0.55 + brush * 0.045 + pow(max(k, 0.0f), 22.0f) * float3(0.30, 0.27, 0.18);
@@ -69,7 +71,7 @@ fragment float4 landFragment(Land in [[stage_in]], constant U &u [[buffer(0)]], 
         c *= 0.84 + 0.16 * shade;
     } else {
         float l = lights.sample(smooth, uv).r; l = smoothstep(0.10f, 0.75f, l);
-        c = open ? float3(1.0, 0.69, 0.31) * (0.70 + h * 0.8) + float3(0.9, 0.85, 0.7) * l * 0.65 : float3(0.150, 0.172, 0.285) + h * 0.28 + float3(0.62, 0.62, 0.72) * l * 0.38;
+        c = open ? float3(1.0, 0.69, 0.31) * (0.70 + h * 0.8) + float3(0.9, 0.85, 0.7) * l * 0.85 : float3(0.150, 0.172, 0.285) + h * 0.28 + float3(0.66, 0.64, 0.70) * l * 0.55;
         if (ready) c = mix(c, float3(1.0, 0.69, 0.31), 0.35); else if (wish && !open) c = mix(c, float3(0.435, 0.878, 0.824), hatch(sp, 9) * 0.6);
         c *= 0.55 + 0.45 * shade;
     }

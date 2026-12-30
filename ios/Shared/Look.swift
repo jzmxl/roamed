@@ -25,7 +25,7 @@ enum Look: String, CaseIterable, Identifiable, Codable {
     var sky: SIMD4<Float> { Self.rgba([0x10202E, 0xF3EADA, 0x0B0D17][index], 1) }
     var lines: (coast: SIMD4<Float>, border: SIMD4<Float>, inner: SIMD4<Float>) {
         switch self {
-        case .gold: (Self.rgba(0x3A2A08, 0.75), Self.rgba(0x3A2A08, 0.85), Self.rgba(0x3A2A08, 0.55))
+        case .gold: (Self.rgba(0x3A2A08, 0.75), Self.rgba(0x3A2A08, 0.85), Self.rgba(0xFFF3CF, 0.55))
         case .passport: (Self.rgba(0x7D7263, 0.8), Self.rgba(0x7D7263, 0.9), Self.rgba(0x7D7263, 0.5))
         case .night: (Self.rgba(0x4C568A, 0.9), Self.rgba(0x5A659C, 0.85), Self.rgba(0x5A659C, 0.45))
         }
