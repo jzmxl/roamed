@@ -1,0 +1,40 @@
+name: Roamed
+options: { bundleIdPrefix: uk.co.jzmxl, deploymentTarget: { iOS: "18.0" } }
+settings:
+  base: { SWIFT_VERSION: "5.0", TARGETED_DEVICE_FAMILY: "1", MARKETING_VERSION: "1.0", CURRENT_PROJECT_VERSION: "1", CODE_SIGNING_ALLOWED: "NO" }
+targets:
+  Roamed:
+    type: application
+    platform: iOS
+    sources: [Sources, Shared, Fonts, Resources, Assets.xcassets]
+    dependencies: [{ target: Extras }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: uk.co.jzmxl.roamed, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon } }
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Roamed
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [josefin-sans-400.ttf, josefin-sans-600.ttf, zilla-slab-400.ttf, zilla-slab-600.ttf, saira-semi-condensed-400.ttf, saira-semi-condensed-600.ttf]
+        UILaunchScreen: {}
+        ITSAppUsesNonExemptEncryption: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        CADisableMinimumFrameDurationOnPhone: true
+        NSPhotoLibraryUsageDescription: Finds the countries and trips in your photos, and shows them beside each trip. Your photos stay on this phone.
+        NSPhotoLibraryAddUsageDescription: Saves your trip videos and map pictures.
+        NSLocationWhenInUseUsageDescription: Adds the place you're in to your map when you ask.
+  Extras:
+    type: app-extension
+    platform: iOS
+    sources: [Extras, Shared, Fonts]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: uk.co.jzmxl.roamed.extras, ASSETCATALOG_COMPILER_APPICON_NAME: "" } }
+    info:
+      path: Extras/Info.plist
+      properties:
+        CFBundleDisplayName: Roamed
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [josefin-sans-400.ttf, josefin-sans-600.ttf, zilla-slab-400.ttf, zilla-slab-600.ttf, saira-semi-condensed-400.ttf, saira-semi-condensed-600.ttf]
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }

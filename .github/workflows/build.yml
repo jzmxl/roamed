@@ -1,0 +1,61 @@
+name: Build iPhone app
+on:
+  push: { branches: [main], paths-ignore: ["**.md", "docs/**", "tools/**"] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: build, cancel-in-progress: true }
+env:
+  # These Macs are slow, so let the compiler think for longer.
+  PATIENT: $(inherited) -Xfrontend -solver-expression-time-threshold=900
+jobs:
+  ipa:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - &xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
+          xcrun metal --version 2>/dev/null || xcodebuild -downloadComponent MetalToolchain
+          curl -fsSL -o /tmp/x.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -q /tmp/x.zip -d /tmp && echo "/tmp/xcodegen/bin" >> "$GITHUB_PATH"
+      - run: test/run.sh
+      - name: Build the .ipa
+        run: |
+          mkdir -p out/Payload && cd ios && xcodegen --quiet
+          xcodebuild -project Roamed.xcodeproj -scheme Roamed -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath dev CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO "OTHER_SWIFT_FLAGS=$PATIENT" build > ../device.log 2>&1 || { grep -E "error:|BUILD" -A2 ../device.log | sort -u | head -120; exit 1; }
+          cp -R dev/Build/Products/Release-iphoneos/Roamed.app ../out/Payload/ && test -d ../out/Payload/Roamed.app/PlugIns/Extras.appex
+          cd ../out && zip -qry Roamed-Widget.ipa Payload && rm -r Payload/Roamed.app/PlugIns && zip -qry Roamed.ipa Payload && unzip -tq Roamed.ipa && unzip -tq Roamed-Widget.ipa && rm -r Payload && ls -la
+      - uses: actions/upload-artifact@v4
+        with: { name: ipa, path: 'out/*.ipa', retention-days: 14 }
+
+  pictures:
+    # Apple chips, because the Intel Macs have no graphics to draw the globe with.
+    strategy: { fail-fast: false, matrix: { mac: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - *xcode
+      - name: Build for a simulated iPhone
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=[x for v in json.load(sys.stdin)['devices'].values() for x in v if 'Pro Max' in x['name']];print(d[-1]['udid'])")
+          echo "ID=$ID" >> "$GITHUB_ENV"; xcrun simctl boot "$ID"; cd ios && xcodegen --quiet
+          xcodebuild build -project Roamed.xcodeproj -scheme Roamed -destination "id=$ID" -derivedDataPath sim "OTHER_SWIFT_FLAGS=$PATIENT" > ../sim.log 2>&1 || { grep -E "error:|BUILD" -A2 ../sim.log | sort -u | head -120; exit 1; }
+          xcrun simctl bootstatus "$ID" -b > /dev/null
+      - name: Try every screen in each look
+        run: test/screens.sh "$ID" ios/sim/Build/Products/Debug-iphonesimulator/Roamed.app out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'pictures-${{ matrix.mac }}', path: out, retention-days: 7 }
+
+  # Only when "Run workflow" is pressed, so an unchecked build never goes out by itself.
+  publish:
+    if: github.event_name == 'workflow_dispatch'
+    needs: ipa
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: ipa }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "v1.0-${{ github.run_number }}" Roamed.ipa Roamed-Widget.ipa -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Roamed 1.0 (${{ github.run_number }})" --notes "Roamed.ipa is the app. Roamed-Widget.ipa is the same app with a Home Screen widget. Both are unsigned, so sign with your own certificate."
